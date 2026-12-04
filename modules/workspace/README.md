@@ -6,7 +6,7 @@ Use it through the root module, or directly when each workspace has its own stat
 
 ```hcl
 module "payments_prod" {
-  source = "github.com/cauebraz/terraform-anthropic-governance//modules/workspace?ref=<commit-sha>"
+  source = "github.com/cauebraz/terraform-anthropic-governance//modules/workspace?ref=946c79501c90f8ad9cb9cabd58208d3b13ea226e" # v0.1.0
 
   name    = "payments-api-prod"
   profile = "strict"

@@ -42,7 +42,7 @@ provider "anthropic" {
 }
 
 module "anthropic_governance" {
-  source = "github.com/cauebraz/terraform-anthropic-governance?ref=<commit-sha>"
+  source = "github.com/cauebraz/terraform-anthropic-governance?ref=946c79501c90f8ad9cb9cabd58208d3b13ea226e" # v0.1.0
 
   organization_external_controls = {
     org_spend_cap = {
