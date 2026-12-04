@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/cauebraz/terraform-anthropic-governance/compare/v0.1.0...v0.2.0) (2026-12-04)
+
+
+### Added
+
+* make gate output actionable for automated authors ([775d695](https://github.com/cauebraz/terraform-anthropic-governance/commit/775d69557f74f8c1f264ede83b086028660b1433))
+
 ## 0.1.0 (2026-12-04)
 
 
