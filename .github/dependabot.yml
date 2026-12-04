@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directories:
+      - /examples/basic
+      - /examples/enterprise
+      - /examples/agent-sandbox
+    schedule:
+      interval: weekly
