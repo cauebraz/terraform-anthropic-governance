@@ -6,7 +6,7 @@ Use it through the root module, or directly when each workspace has its own stat
 
 ```hcl
 module "payments_prod" {
-  source = "github.com/<org>/terraform-anthropic-governance//modules/workspace?ref=<commit-sha>"
+  source = "github.com/cauebraz/terraform-anthropic-governance//modules/workspace?ref=<commit-sha>"
 
   name    = "payments-api-prod"
   profile = "strict"
@@ -103,9 +103,9 @@ See [docs/governance-profiles.md](../../docs/governance-profiles.md) and [docs/c
 | members | Workspace roles keyed by user ID (`user_...`). Organization admins and billing members cannot be added; they hold a role in every workspace. | `map(string)` | `{}` | no |
 | profile | Governance profile: `sandbox`, `standard` or `strict`. See docs/governance-profiles.md. | `string` | `"standard"` | no |
 | requirements | Requirements added to the profile's set. See docs/capability-matrix.md for the catalog. | `set(string)` | `[]` | no |
-| service_accounts | Non-human identities for this workspace, keyed by service account name (organization-unique slug). Each gets organization role `developer`. With `federation`, a federation rule bound only to this workspace issues short-lived tokens; no API key is created. | ```map(object({ description = optional(string) role = optional(string, "workspace_developer") federation = optional(object({ issuer_id = string rule_name = optional(string) oauth_scope = optional(string, "workspace:inference") audience = optional(string) claims = optional(map(string)) subject_prefix = optional(string) condition = optional(string) token_lifetime_seconds = optional(number, 900) })) }))``` | `{}` | no |
-| spend_limit | Workspace spend cap. `amount_minor_units` is in the minor unit of the organization's billing currency (cents for USD): 50000 is 500.00. Not every organization can use every `period`; the Console sets monthly limits. Changing `period` replaces the limit: the old one is deleted before the new one is created. | ```object({ amount_minor_units = number period = optional(string, "monthly") })``` | `null` | no |
-| spend_limit_api_enabled | Whether Anthropic enabled the early-access organization and workspace spend limit API for the organization. Self-declared: the module cannot verify it. When false, a `spend_cap` requirement must be attested in `external_controls` (for example, a cap set in the Claude Console). | `bool` | `false` | no |
+| service_accounts | Service accounts for this workspace, keyed by name (organization-unique slug), with organization role `developer`. `federation` adds a rule bound only to this workspace. | ```map(object({ description = optional(string) role = optional(string, "workspace_developer") federation = optional(object({ issuer_id = string rule_name = optional(string) oauth_scope = optional(string, "workspace:inference") audience = optional(string) claims = optional(map(string)) subject_prefix = optional(string) condition = optional(string) token_lifetime_seconds = optional(number, 900) })) }))``` | `{}` | no |
+| spend_limit | Workspace spend cap. `amount_minor_units` is in the minor unit of the billing currency: 50000 is 500.00 in USD. Changing `period` deletes the limit and creates a new one. | ```object({ amount_minor_units = number period = optional(string, "monthly") })``` | `null` | no |
+| spend_limit_api_enabled | Whether Anthropic enabled the early-access spend limit API. The module cannot verify it. When false, `spend_cap` must be attested in `external_controls`. | `bool` | `false` | no |
 | user_profile_id | User profile bound to the workspace. Every inference request must then name it. Write-once. | `string` | `null` | no |
 
 ## Outputs

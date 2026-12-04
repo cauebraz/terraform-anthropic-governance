@@ -105,7 +105,7 @@ variable "data_residency" {
       try(var.data_residency.allowed_inference_geos, null) == null ? true :
       contains(var.data_residency.allowed_inference_geos, "unrestricted") || contains(var.data_residency.allowed_inference_geos, "global") || var.data_residency.default_inference_geo != null
     )
-    error_message = "data_residency.default_inference_geo is required when allowed_inference_geos excludes global: the API default is global, which the allowed list would reject."
+    error_message = "data_residency.default_inference_geo is required when allowed_inference_geos excludes global, the API default."
   }
 }
 
@@ -156,7 +156,7 @@ variable "members" {
 
 variable "service_accounts" {
   nullable    = false
-  description = "Non-human identities for this workspace, keyed by service account name (organization-unique slug). Each gets organization role `developer`. With `federation`, a federation rule bound only to this workspace issues short-lived tokens; no API key is created."
+  description = "Service accounts for this workspace, keyed by name (organization-unique slug), with organization role `developer`. `federation` adds a rule bound only to this workspace."
   type = map(object({
     description = optional(string)
     role        = optional(string, "workspace_developer")
@@ -189,7 +189,7 @@ variable "service_accounts" {
     condition = alltrue([
       for sa in values(var.service_accounts) : sa.federation == null ? true : contains(["workspace:developer", "workspace:inference"], sa.federation.oauth_scope)
     ])
-    error_message = "federation.oauth_scope must be workspace:developer or workspace:inference. Rules with other scopes, such as org:admin, can only be managed in the Claude Console."
+    error_message = "federation.oauth_scope must be workspace:developer or workspace:inference."
   }
 
   validation {
@@ -200,7 +200,7 @@ variable "service_accounts" {
         try(!contains(["", "true"], trimspace(sa.federation.condition)), false)
       )
     ])
-    error_message = "Each federation needs claims, a non-wildcard subject_prefix, or a condition other than a constant true. An audience alone would let any token from the issuer act as the service account."
+    error_message = "Each federation needs claims, a non-wildcard subject_prefix or a condition; an audience alone matches any token from the issuer."
   }
 
   validation {
@@ -209,7 +209,7 @@ variable "service_accounts" {
         length(coalesce(sa.federation.claims, {})) > 0 || try(!contains(["", "true"], trimspace(sa.federation.condition)), false)
       )
     ])
-    error_message = "A subject_prefix ending in * must be paired with claims or a condition. A repository-wide prefix also matches pull request runs, including runs from forks."
+    error_message = "A subject_prefix ending in * needs claims or a condition; a repository-wide prefix also matches pull request runs."
   }
 
   validation {
@@ -223,7 +223,7 @@ variable "service_accounts" {
 }
 
 variable "spend_limit" {
-  description = "Workspace spend cap. `amount_minor_units` is in the minor unit of the organization's billing currency (cents for USD): 50000 is 500.00. Not every organization can use every `period`; the Console sets monthly limits. Changing `period` replaces the limit: the old one is deleted before the new one is created."
+  description = "Workspace spend cap. `amount_minor_units` is in the minor unit of the billing currency: 50000 is 500.00 in USD. Changing `period` deletes the limit and creates a new one."
   type = object({
     amount_minor_units = number
     period             = optional(string, "monthly")
@@ -243,7 +243,7 @@ variable "spend_limit" {
 
 variable "spend_limit_api_enabled" {
   nullable    = false
-  description = "Whether Anthropic enabled the early-access organization and workspace spend limit API for the organization. Self-declared: the module cannot verify it. When false, a `spend_cap` requirement must be attested in `external_controls` (for example, a cap set in the Claude Console)."
+  description = "Whether Anthropic enabled the early-access spend limit API. The module cannot verify it. When false, `spend_cap` must be attested in `external_controls`."
   type        = bool
   default     = false
 }

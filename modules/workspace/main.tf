@@ -34,27 +34,27 @@ locals {
     ownership_tags = {
       mechanism = "terraform"
       satisfied = true
-      detail    = "team, owner, cost_center, application, environment and data_classification are validated at plan time and written to workspace tags"
+      detail    = "ownership fields are validated and written to workspace tags"
     }
     member_least_privilege = {
       mechanism = "terraform"
       satisfied = length(local.rbac_findings) == 0
-      detail    = length(local.rbac_findings) == 0 ? "the ${length(var.members)} members and ${length(var.service_accounts)} service accounts declared here are within the ${var.profile} profile limits; memberships granted outside Terraform and organization admins are not visible to this check" : join("; ", local.rbac_findings)
+      detail    = length(local.rbac_findings) == 0 ? "${length(var.members)} members and ${length(var.service_accounts)} service accounts declared here are within the ${var.profile} limits" : join("; ", local.rbac_findings)
     }
     spend_cap = {
       mechanism = var.spend_limit_api_enabled ? "native" : "external"
       satisfied = var.spend_limit != null
-      detail    = var.spend_limit_api_enabled ? "anthropic_beta_spend_limit with workspace scope blocks metered spend above the cap" : "workspace spend limit API not enabled for the organization; the cap must be set and owned outside Terraform"
+      detail    = var.spend_limit_api_enabled ? "workspace spend limit managed by Terraform" : "spend limit API not enabled; the cap is set outside Terraform"
     }
     inference_geo_restricted = {
       mechanism = "native"
       satisfied = local.inference_geo_restricted
-      detail    = "data_residency.allowed_inference_geos excludes global and unrestricted, so the API rejects requests for any other inference geo"
+      detail    = "allowed_inference_geos excludes global and unrestricted"
     }
     cmek = {
       mechanism = "native"
       satisfied = var.external_key_id != null
-      detail    = "workspace data is encrypted with a customer-managed key (external_key_id)"
+      detail    = "workspace data is encrypted with a customer-managed key"
     }
     customer_user_profile = {
       mechanism = "native"
@@ -64,27 +64,27 @@ locals {
     workload_identity_federation = {
       mechanism = "terraform"
       satisfied = length(local.unfederated) == 0
-      detail    = length(local.unfederated) == 0 ? "all ${length(var.service_accounts)} service accounts declared here authenticate through federation; API keys and service accounts created outside Terraform are not visible to this check" : "service accounts without federation: ${join(", ", local.unfederated)}"
+      detail    = length(local.unfederated) == 0 ? "all ${length(var.service_accounts)} service accounts declared here use federation" : "service accounts without federation: ${join(", ", local.unfederated)}"
     }
     spend_alerts = {
       mechanism = "external"
       satisfied = false
-      detail    = "provider 0.1.x has no spend alert resource; alerts below the cap need a Console email notification (available when Anthropic bills the organization directly) or a FinOps tool"
+      detail    = "no spend alert resource; use Console notifications or a FinOps tool"
     }
     rate_limit_isolation = {
       mechanism = "external"
       satisfied = false
-      detail    = "workspace rate-limit overrides are read-only in provider 0.1.x; set them in the Claude Console or the Rate Limits API"
+      detail    = "rate-limit overrides are read-only in the provider; set them in the Console or the Rate Limits API"
     }
     api_key_lifecycle = {
       mechanism = "external"
       satisfied = false
-      detail    = "Developer API keys are not a provider resource; expiration is set at creation in the Console, and inventory and disabling run through the Admin API"
+      detail    = "Developer API keys are not a provider resource; manage them in the Console and the Admin API"
     }
     zero_data_retention = {
       mechanism = "external"
       satisfied = false
-      detail    = "zero data retention is an arrangement Anthropic enables per organization; no API or provider setting controls it"
+      detail    = "zero data retention is enabled by Anthropic per organization"
     }
     eu_data_residency = {
       mechanism = "unsupported"
@@ -98,7 +98,7 @@ locals {
       "workspace ${var.name}: data_classification ${var.ownership.data_classification} is not allowed in profile ${var.profile}; allowed: ${join(", ", local.profile.allowed_data_classifications)}"
     ],
     var.spend_limit != null && !var.spend_limit_api_enabled ? [
-      "workspace ${var.name}: spend_limit is set but spend_limit_api_enabled is false; the cap would not be applied. Enable the API flag, or unset spend_limit and attest the console cap in external_controls.spend_cap. Unsetting a cap that Terraform already manages deletes the live limit unless a removed block with destroy = false is used"
+      "workspace ${var.name}: spend_limit is set but spend_limit_api_enabled is false; the cap would not be applied. Enable the flag, or unset spend_limit and attest the cap in external_controls.spend_cap"
     ] : [],
     var.profile == "sandbox" && contains(["prod", "production"], var.ownership.environment) ? [
       "workspace ${var.name}: environment ${var.ownership.environment} cannot use the sandbox profile"

@@ -33,33 +33,33 @@ locals {
     org_spend_cap = {
       mechanism = var.spend_limit_api_enabled ? "native" : "external"
       satisfied = var.organization_spend_limit != null
-      detail    = var.spend_limit_api_enabled ? "anthropic_beta_spend_limit with organization scope caps metered spend for the whole organization" : "organization spend limit API not enabled; the backstop cap must be set and owned in the Claude Console"
+      detail    = var.spend_limit_api_enabled ? "organization spend limit managed by Terraform" : "spend limit API not enabled; the cap is set in the Claude Console"
     }
     audit_log_api = {
       mechanism = "native"
       satisfied = var.compliance_api == "enabled"
-      detail    = "the Compliance API is turned on, so its Activity Feed can be queried; reading and alerting on it is outside this module"
+      detail    = "the Compliance API is enabled"
     }
     telemetry_export = {
       mechanism = "native"
       satisfied = local.telemetry_enabled_count > 0 && length(local.telemetry_uncovered) == 0
-      detail    = local.telemetry_enabled_count > 0 && length(local.telemetry_uncovered) == 0 ? "every workspace declared here is covered by an enabled OpenTelemetry destination; the API can disable a destination after delivery failures, which only its state and delivery_health show" : "workspaces without an enabled OpenTelemetry destination: ${local.telemetry_enabled_count == 0 ? "all" : join(", ", sort(tolist(local.telemetry_uncovered)))}"
+      detail    = local.telemetry_enabled_count > 0 && length(local.telemetry_uncovered) == 0 ? "every workspace declared here is covered by an enabled destination" : "workspaces without an enabled destination: ${local.telemetry_enabled_count == 0 ? "all" : join(", ", sort(tolist(local.telemetry_uncovered)))}"
     }
     admin_access_review = {
       mechanism = "external"
       satisfied = false
-      detail    = "organization admins, Admin API keys and Console-only org:admin federation rules are outside this module and need a recurring review"
+      detail    = "organization admins, Admin API keys and org:admin federation rules are managed outside this module"
     }
     sso_enforcement = {
       mechanism = "external"
       satisfied = false
-      detail    = "SSO and SCIM are configured in the Claude Console and the identity provider, not in provider 0.1.x"
+      detail    = "SSO and SCIM are configured in the Console and the identity provider"
     }
   }
 
   organization_policy_violations = concat(
     var.organization_spend_limit != null && !var.spend_limit_api_enabled ? [
-      "organization: organization_spend_limit is set but spend_limit_api_enabled is false; the cap would not be applied. Enable the API flag, or unset the cap and attest the console cap in organization_external_controls.org_spend_cap. Unsetting a cap that Terraform already manages deletes the live limit unless a removed block with destroy = false is used"
+      "organization: organization_spend_limit is set but spend_limit_api_enabled is false; the cap would not be applied. Enable the flag, or unset the cap and attest it in organization_external_controls.org_spend_cap"
     ] : [],
     [for i in local.unresolved_issuers : "organization: federation issuer '${i}' is neither a federation_issuers key nor an issuer ID (fdis_...)"],
     [for k, s in local.telemetry_unknown_keys : "organization: telemetry destination '${k}' references unknown workspace keys: ${join(", ", sort(tolist(s)))}" if length(s) > 0],

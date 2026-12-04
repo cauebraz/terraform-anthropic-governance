@@ -46,9 +46,9 @@ locals {
         var.scope,
         r,
         v.mechanism,
-        v.mechanism == "native" ? "Configure it, or record an exception with owner, reason and expires_on." :
-        v.mechanism == "external" ? "Record an external_controls entry with the owner and evidence reference of the control that enforces it." :
-        v.mechanism == "unsupported" ? "The provider cannot enforce it. Record an exception with owner, reason and expires_on, or remove the requirement." :
+        v.mechanism == "native" ? "Configure it or record an exception." :
+        v.mechanism == "external" ? "Record an external_controls entry with owner and reference." :
+        v.mechanism == "unsupported" ? "The provider cannot enforce it. Record an exception or remove the requirement." :
         "Fix the configuration."
       ) if v.status == "violation"
     ],

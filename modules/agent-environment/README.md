@@ -47,7 +47,7 @@ Tool permission policies (`always_ask`, `always_allow`, `auto`) are set on `anth
 | description | Environment description. | `string` | `null` | no |
 | metadata | Metadata such as owner and cost_center. Stored in Terraform state in plain text. | `map(string)` | `{}` | no |
 | network | Container egress. `limited` (default) allows only `allowed_hosts`, plus MCP servers and package registries when their flags are true. `unrestricted` requires `allow_unrestricted_network = true`. | ```object({ mode = optional(string, "limited") allowed_hosts = optional(list(string), []) allow_mcp_servers = optional(bool, false) allow_package_managers = optional(bool, false) })``` | `{}` | no |
-| packages | Packages installed in the container, by manager. Requires network.allow_package_managers = true. Setting this back to null does not uninstall packages: the API keeps the previous value when the argument is omitted. | ```object({ apt = optional(list(string)) cargo = optional(list(string)) gem = optional(list(string)) go = optional(list(string)) npm = optional(list(string)) pip = optional(list(string)) })``` | `null` | no |
+| packages | Packages installed in the container, by manager. Requires network.allow_package_managers = true. Setting it back to null does not uninstall packages. | ```object({ apt = optional(list(string)) cargo = optional(list(string)) gem = optional(list(string)) go = optional(list(string)) npm = optional(list(string)) pip = optional(list(string)) })``` | `null` | no |
 | vault | Creates an empty vault for this environment's agents. Credentials are added by the consumer with anthropic_beta_vault_credential and ephemeral variables. | ```object({ display_name = string metadata = optional(map(string), {}) })``` | `null` | no |
 
 ## Outputs

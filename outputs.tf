@@ -43,7 +43,7 @@ output "rate_limits" {
 }
 
 output "organization_spend_limit" {
-  description = "Organization spend limit ID and `is_enabled`, or null when Terraform does not manage it. `is_enabled` is false while extra usage is switched off for the organization; the amount is kept and applies again when it is switched back on."
+  description = "Organization spend limit ID and `is_enabled`, or null when not managed here. `is_enabled` is false while extra usage is off for the organization."
   value = try({
     id         = anthropic_beta_spend_limit.organization[0].id
     is_enabled = anthropic_beta_spend_limit.organization[0].is_enabled

@@ -28,14 +28,3 @@ Changes that count as breaking for this module:
 ### Unreleased
 
 First release. No migration.
-
-Changes made before the first tag, for anyone tracking the working tree:
-
-- `organization_requirements` now adds to a fixed baseline (`org_spend_cap`) and defaults to `[]`.
-- `content_mode = "content"` requires `workspaces.include`; `all = true` is rejected for content export.
-- `telemetry_export` requires every declared workspace to be covered by an enabled destination.
-- `inference_geo_restricted` is no longer satisfied by a list that contains `global`, and an allowed list without `global` requires `default_inference_geo`.
-- A `subject_prefix` ending in `*` requires `claims` or `condition`.
-- The `sandbox` profile is rejected for `environment = prod` or `production`.
-- Spend limits and service accounts no longer set `create_before_destroy`.
-- `max_exception_days` is capped at 365.

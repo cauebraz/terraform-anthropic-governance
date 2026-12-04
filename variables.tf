@@ -1,6 +1,6 @@
 variable "workspaces" {
   nullable    = false
-  description = "Governed workspaces keyed by a stable identifier. The key is the Terraform address; `name` defaults to it and can change without moving state. See modules/workspace for each attribute. `federation.issuer` is a key of `federation_issuers` or an existing issuer ID (`fdis_...`)."
+  description = "Workspaces keyed by a stable identifier; `name` defaults to the key. See modules/workspace for each attribute. `federation.issuer` is a key of `federation_issuers` or an issuer ID (`fdis_...`)."
   type = map(object({
     name          = optional(string)
     profile       = optional(string)
@@ -62,7 +62,7 @@ variable "workspaces" {
 
   validation {
     condition     = length(flatten([for w in values(var.workspaces) : keys(w.service_accounts)])) == length(distinct(flatten([for w in values(var.workspaces) : keys(w.service_accounts)])))
-    error_message = "Service account names must be unique across all workspaces; the API enforces organization-wide uniqueness."
+    error_message = "Service account names must be unique across all workspaces."
   }
 
   validation {
@@ -71,7 +71,7 @@ variable "workspaces" {
       ])) == length(distinct(flatten([
         for w in values(var.workspaces) : [for k, sa in w.service_accounts : coalesce(sa.federation.rule_name, k) if sa.federation != null]
     ])))
-    error_message = "Federation rule names (rule_name, or the service account name when unset) must be unique across all workspaces; the API enforces organization-wide uniqueness."
+    error_message = "Federation rule names (rule_name, or the service account name) must be unique across all workspaces."
   }
 }
 
@@ -89,13 +89,13 @@ variable "default_profile" {
 
 variable "spend_limit_api_enabled" {
   nullable    = false
-  description = "Whether Anthropic enabled the early-access organization and workspace spend limit API for the organization. Self-declared: the module cannot verify it. When false, spend caps must be set outside Terraform and attested."
+  description = "Whether Anthropic enabled the early-access organization and workspace spend limit API. The module cannot verify it. When false, caps are set outside Terraform and attested."
   type        = bool
   default     = false
 }
 
 variable "organization_spend_limit" {
-  description = "Organization-wide backstop cap, in minor units of the billing currency. It always applies, even when workspace caps add up to more. Not every organization can use every `period`; the Console sets monthly limits."
+  description = "Organization backstop cap, in minor units of the billing currency. Not every organization can use every `period`."
   type = object({
     amount_minor_units = number
     period             = optional(string, "monthly")
@@ -115,7 +115,7 @@ variable "organization_spend_limit" {
 
 variable "federation_issuers" {
   nullable    = false
-  description = "External OIDC issuers trusted for workload identity federation, keyed by issuer name (organization-unique slug). JTI replay protection is always on. Do not declare the issuer behind the Console-created org:admin bootstrap rule here; the API refuses updates to it."
+  description = "OIDC issuers trusted for workload identity federation, keyed by issuer name. JTI replay protection is always on. Do not declare the issuer behind the org:admin bootstrap rule; the API refuses updates to it."
   type = map(object({
     issuer_url               = string
     max_jwt_lifetime_seconds = optional(number, 3600)
@@ -150,7 +150,7 @@ variable "federation_issuers" {
 }
 
 variable "compliance_api" {
-  description = "Desired Compliance API state: `enabled`, `disabled`, or null to leave it unmanaged. Removing the resource does not change the API; set `disabled` first to turn it off."
+  description = "Compliance API state: `enabled`, `disabled`, or null to leave it unmanaged. Set `disabled` before removing it to turn the API off."
   type        = string
   default     = null
 
@@ -162,7 +162,7 @@ variable "compliance_api" {
 
 variable "telemetry_destinations" {
   nullable    = false
-  description = "OpenTelemetry (OTLP/HTTP) destinations, keyed by a stable identifier. `workspaces` selects coverage by workspace key: `all = true`, `include`, or `all = true` with `exclude`. `all` covers every workspace in the organization, including ones this module does not manage and ones created later. `content_mode = \"content\"` exports prompts and completions; it requires `allow_content_export = true` and an `include` list."
+  description = "OpenTelemetry (OTLP/HTTP) destinations. `workspaces` selects by workspace key: `all = true`, `include`, or `all = true` with `exclude`. `all` covers every workspace in the organization, managed here or not. `content_mode = \"content\"` exports prompts and completions and requires `allow_content_export = true` and an `include` list."
   type = map(object({
     endpoint_url = string
     display_name = optional(string)
@@ -185,7 +185,7 @@ variable "telemetry_destinations" {
       for d in values(var.telemetry_destinations) :
       can(regex("^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:443)?(/[^?#@]*)?$", d.endpoint_url)) && !can(regex("^https://[0-9.]+(:|/|$)", d.endpoint_url)) && length(d.endpoint_url) <= 2048
     ])
-    error_message = "telemetry endpoint_url must be an https URL with a hostname (not an IP address), port 443 if any, and no query string, fragment or credentials, at most 2048 characters."
+    error_message = "endpoint_url must be an https URL with a hostname, port 443 if any, and no query string, fragment or credentials."
   }
 
   validation {
@@ -200,7 +200,7 @@ variable "telemetry_destinations" {
 
   validation {
     condition     = alltrue([for d in values(var.telemetry_destinations) : d.content_mode != "content" || !d.workspaces.all])
-    error_message = "content_mode = content requires an explicit workspaces.include list. all = true also covers workspaces this module does not manage and workspaces created later, whose data classification it cannot check."
+    error_message = "content_mode = content requires a workspaces.include list; all = true also covers workspaces this module does not manage."
   }
 
   validation {
@@ -221,7 +221,7 @@ variable "telemetry_destinations" {
 
 variable "telemetry_headers" {
   nullable    = false
-  description = "Request headers per telemetry destination key, such as the collector's authorization header. Write-only: never stored in state or plans. Change the destination's headers_wo_version to send new values."
+  description = "Request headers per telemetry destination key. Write-only: never stored in state or plans. Increment the destination's headers_wo_version to send new values."
   type        = map(map(string))
   default     = {}
   sensitive   = true
@@ -229,7 +229,7 @@ variable "telemetry_headers" {
 
   validation {
     condition     = alltrue([for k in keys(var.telemetry_headers) : try(var.telemetry_destinations[k].headers_wo_version != null, false)])
-    error_message = "Each telemetry_headers key must name a telemetry destination that sets headers_wo_version; otherwise the headers would not be sent."
+    error_message = "Each telemetry_headers key must name a destination that sets headers_wo_version."
   }
 }
 
