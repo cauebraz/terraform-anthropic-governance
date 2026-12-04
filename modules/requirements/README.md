@@ -23,9 +23,12 @@ Rules:
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| catalog | Controls this scope can evaluate. `mechanism` is `native` (Anthropic enforces it once configured), `terraform` (plan-time validation), `external` (enforced outside this module) or `unsupported` (no mechanism exists). `satisfied` is true when this configuration enables the control. | ```map(object({ mechanism = string satisfied = bool detail = string }))``` | n/a | yes |
+| catalog | Controls this scope can evaluate. `mechanism` is `native` (Anthropic enforces it once configured), `terraform` (plan-time validation), `external` (enforced outside this module) or `unsupported` (no mechanism exists). `satisfied` is true when this configuration enables the control. `fix` names the input that configures it. | ```map(object({ mechanism = string satisfied = bool detail = string fix = optional(string) }))``` | n/a | yes |
 | required | Requirement keys this scope must meet. | `set(string)` | n/a | yes |
 | scope | Label used in violation messages, such as `workspace payments-prod` or `organization`. | `string` | n/a | yes |
+| attestation_input | Address of the caller's attestation input, used in violation messages. | `string` | `"external_controls"` | no |
+| exception_input | Address of the caller's exception input, used in violation messages. | `string` | `"exceptions"` | no |
+| exception_warning_days | Exceptions that expire within this many days of the plan time are listed in `expiring_exceptions`. | `number` | `30` | no |
 | exceptions | Time-boxed risk acceptances, keyed by requirement. `expires_on` is a date in YYYY-MM-DD format. | ```map(object({ owner = string reason = string expires_on = string }))``` | `{}` | no |
 | external_controls | Attestations for requirements enforced outside Terraform, keyed by requirement. `reference` points to the evidence (runbook, ticket, console URL, policy ID). | ```map(object({ owner = string reference = string }))``` | `{}` | no |
 | max_exception_days | Longest allowed exception horizon, in days from the plan time. | `number` | `180` | no |
@@ -34,6 +37,7 @@ Rules:
 
 | Name | Description |
 | ---- | ----------- |
+| expiring_exceptions | Active exceptions that expire within `exception_warning_days`, keyed by requirement, with owner and expires_on. |
 | report | Per-requirement result: status (`enforced`, `attested_external`, `accepted_exception`, `violation`), mechanism, detail, owner, reference and expires_on. |
 | violations | Human-readable violations. An empty list means every requirement is enforced, attested or excepted. |
 <!-- END_TF_DOCS -->

@@ -49,3 +49,22 @@ output "organization_spend_limit" {
     is_enabled = anthropic_beta_spend_limit.organization[0].is_enabled
   }, null)
 }
+
+output "requirement_catalog" {
+  description = "Every requirement key each scope accepts, with its mechanism, whether the scope requires it and whether the configuration satisfies it. `external` and `unsupported` keys are never satisfied by configuration; they need an attestation or an exception."
+  value = {
+    organization = {
+      for k, c in local.organization_catalog : k => {
+        mechanism = c.mechanism
+        required  = contains(local.organization_required, k)
+        satisfied = c.satisfied
+      }
+    }
+    workspaces = { for k, w in module.workspace : k => w.requirement_catalog }
+  }
+}
+
+output "expiring_exceptions" {
+  description = "Active exceptions that expire within `exception_warning_days`: input address, owner and expires_on. Each one fails the plan after its date."
+  value       = local.expiring_exceptions
+}

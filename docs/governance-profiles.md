@@ -45,6 +45,7 @@ exceptions = {
 
 - `expires_on` must be within `max_exception_days` (default 180, at most 365) of the plan time.
 - An expired exception fails the plan until it is removed or renewed.
+- An exception that expires within `exception_warning_days` (default 30) raises a plan warning and appears in the `expiring_exceptions` output with its input address and owner.
 - An exception is the only way past an `unsupported` requirement such as `eu_data_residency`.
 
 ## External controls
@@ -59,3 +60,7 @@ external_controls = {
 ```
 
 Attestations do not expire. Review them with the access review.
+
+## Who decides
+
+An attestation or an exception is a statement by a person: a team runs the control, or a risk owner accepts its absence. The module rejects placeholder values (`<team>`, `TBD`, `todo` and similar) in `owner`, `reference` and `reason`, but it cannot tell a real value from an invented one. An automated author, such as an AI agent, proposes the entry and a person supplies and approves the values. Require review from the governance owners on the files that hold `workspaces`, `external_controls` and `exceptions`, for example with CODEOWNERS. [AGENTS.md](../AGENTS.md) lists the inputs an agent must not set on its own.

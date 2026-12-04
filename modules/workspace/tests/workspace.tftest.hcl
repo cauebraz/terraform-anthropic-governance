@@ -578,3 +578,20 @@ run "member_keys_must_be_user_ids" {
 
   expect_failures = [var.members]
 }
+
+run "requirement_catalog_lists_every_key" {
+  command = plan
+
+  assert {
+    condition = join(",", keys(output.requirement_catalog)) == join(",", sort([
+      "ownership_tags", "member_least_privilege", "spend_cap", "inference_geo_restricted", "cmek", "customer_user_profile",
+      "workload_identity_federation", "spend_alerts", "rate_limit_isolation", "api_key_lifecycle", "zero_data_retention", "eu_data_residency",
+    ]))
+    error_message = "the catalog output must list the keys documented in docs/capability-matrix.md"
+  }
+
+  assert {
+    condition     = output.requirement_catalog["spend_cap"].required && output.requirement_catalog["spend_cap"].mechanism == "native" && !output.requirement_catalog["cmek"].required
+    error_message = "the catalog output must report mechanism and whether the profile requires each key"
+  }
+}

@@ -58,3 +58,19 @@ output "rate_limits" {
   description = "Workspace rate limits with their source (`workspace` override or inherited `organization`), when audit_rate_limits is true."
   value       = try(data.anthropic_workspace_rate_limits.this[0].items, null)
 }
+
+output "requirement_catalog" {
+  description = "Every requirement key this workspace accepts, with its mechanism, whether this workspace requires it and whether the configuration satisfies it."
+  value = {
+    for k, c in local.catalog : k => {
+      mechanism = c.mechanism
+      required  = contains(local.required, k)
+      satisfied = c.satisfied
+    }
+  }
+}
+
+output "expiring_exceptions" {
+  description = "Active exceptions of this workspace that expire within `exception_warning_days`, keyed by requirement."
+  value       = module.requirements.expiring_exceptions
+}

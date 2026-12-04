@@ -289,3 +289,22 @@ variable "audit_rate_limits" {
   type        = bool
   default     = false
 }
+
+variable "input_path" {
+  nullable    = false
+  description = "Prefix that locates this workspace's inputs in the caller's configuration, used in violation messages. The root module sets it."
+  type        = string
+  default     = ""
+}
+
+variable "exception_warning_days" {
+  nullable    = false
+  description = "Exceptions that expire within this many days of the plan time are listed in `expiring_exceptions`."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.exception_warning_days >= 0 && floor(var.exception_warning_days) == var.exception_warning_days
+    error_message = "exception_warning_days must be a non-negative whole number."
+  }
+}

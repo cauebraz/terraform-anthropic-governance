@@ -80,6 +80,36 @@ run "external_with_attestation" {
   }
 }
 
+run "external_violation_names_the_input" {
+  command = plan
+
+  variables {
+    required          = ["outside"]
+    attestation_input = "workspaces[\"a\"].external_controls"
+  }
+
+  assert {
+    condition     = strcontains(output.violations[0], "workspaces[\"a\"].external_controls.outside = { owner")
+    error_message = "an external violation must name the exact input that resolves it"
+  }
+}
+
+run "native_violation_carries_the_fix" {
+  command = plan
+
+  variables {
+    catalog = {
+      native_off = { mechanism = "native", satisfied = false, detail = "not configured", fix = "set example_input = true" }
+    }
+    required = ["native_off"]
+  }
+
+  assert {
+    condition     = strcontains(output.violations[0], "Fix: set example_input = true") && strcontains(output.violations[0], "exceptions.native_off = { owner")
+    error_message = "a native violation must carry the catalog fix and the exception input"
+  }
+}
+
 run "attestation_cannot_cover_unsupported" {
   command = plan
 
@@ -126,6 +156,67 @@ run "malformed_exception_date_rejected" {
 
   variables {
     exceptions = { impossible = { owner = "ciso", reason = "x", expires_on = "31/12/2026" } }
+  }
+
+  expect_failures = [var.exceptions]
+}
+
+run "exception_inside_warning_window_is_listed" {
+  command = plan
+
+  variables {
+    required   = ["impossible"]
+    exceptions = { impossible = { owner = "ciso", reason = "pilot", expires_on = formatdate("YYYY-MM-DD", timeadd(timestamp(), "240h")) } }
+  }
+
+  assert {
+    condition     = length(output.violations) == 0 && output.expiring_exceptions["impossible"].owner == "ciso"
+    error_message = "an active exception that expires within the warning window must be listed"
+  }
+}
+
+run "exception_outside_warning_window_is_not_listed" {
+  command = plan
+
+  variables {
+    required   = ["impossible"]
+    exceptions = { impossible = { owner = "ciso", reason = "pilot", expires_on = formatdate("YYYY-MM-DD", timeadd(timestamp(), "2400h")) } }
+  }
+
+  assert {
+    condition     = length(output.violations) == 0 && length(output.expiring_exceptions) == 0
+    error_message = "an exception that expires after the warning window must not be listed"
+  }
+}
+
+run "placeholder_attestation_is_rejected" {
+  command = plan
+
+  variables {
+    required          = ["outside"]
+    external_controls = { outside = { owner = "<team>", reference = "SEC-1" } }
+  }
+
+  expect_failures = [var.external_controls]
+}
+
+run "placeholder_word_attestation_is_rejected" {
+  command = plan
+
+  variables {
+    required          = ["outside"]
+    external_controls = { outside = { owner = "secops", reference = "TBD" } }
+  }
+
+  expect_failures = [var.external_controls]
+}
+
+run "placeholder_exception_is_rejected" {
+  command = plan
+
+  variables {
+    required   = ["impossible"]
+    exceptions = { impossible = { owner = "todo", reason = "accepted for pilot", expires_on = formatdate("YYYY-MM-DD", timeadd(timestamp(), "2400h")) } }
   }
 
   expect_failures = [var.exceptions]

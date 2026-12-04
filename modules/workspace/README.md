@@ -95,10 +95,12 @@ See [docs/governance-profiles.md](../../docs/governance-profiles.md) and [docs/c
 | data_residency | Inference geography controls. `allowed_inference_geos = null` keeps the API default (`unrestricted`). `workspace_geo` is immutable after creation. | ```object({ workspace_geo = optional(string) allowed_inference_geos = optional(list(string)) default_inference_geo = optional(string) })``` | `null` | no |
 | deletion_protection | Overrides the profile default. Destroying a workspace archives it and its Developer API keys permanently. | `bool` | `null` | no |
 | display_color | Hex color shown in the Claude Console. | `string` | `null` | no |
+| exception_warning_days | Exceptions that expire within this many days of the plan time are listed in `expiring_exceptions`. | `number` | `30` | no |
 | exceptions | Time-boxed risk acceptances, keyed by requirement. `expires_on` is YYYY-MM-DD. | ```map(object({ owner = string reason = string expires_on = string }))``` | `{}` | no |
 | external_controls | Attestations for requirements enforced outside Terraform, keyed by requirement. | ```map(object({ owner = string reference = string }))``` | `{}` | no |
 | external_key_id | CMEK configuration ID (`ekey_...`, or a KMS key ARN on Claude Platform on AWS). Write-once: it cannot be detached or replaced after attachment. | `string` | `null` | no |
 | extra_tags | Additional workspace tags. Keys must not start with `anthropic` and must not override the governance tags. | `map(string)` | `{}` | no |
+| input_path | Prefix that locates this workspace's inputs in the caller's configuration, used in violation messages. The root module sets it. | `string` | `""` | no |
 | max_exception_days | Longest allowed exception horizon, in days from the plan time. | `number` | `180` | no |
 | members | Workspace roles keyed by user ID (`user_...`). Organization admins and billing members cannot be added; they hold a role in every workspace. | `map(string)` | `{}` | no |
 | profile | Governance profile: `sandbox`, `standard` or `strict`. See docs/governance-profiles.md. | `string` | `"standard"` | no |
@@ -113,10 +115,12 @@ See [docs/governance-profiles.md](../../docs/governance-profiles.md) and [docs/c
 | Name | Description |
 | ---- | ----------- |
 | cost_allocation | Allocation record for joining Usage and Cost Analytics API rows (grouped by workspace) to the organization's ownership dimensions. |
+| expiring_exceptions | Active exceptions of this workspace that expire within `exception_warning_days`, keyed by requirement. |
 | governance_report | Per-requirement result for this workspace: status, mechanism, detail, owner, reference and expires_on. |
 | id | Workspace ID (`wrkspc_...`). |
 | name | Workspace display name. |
 | rate_limits | Workspace rate limits with their source (`workspace` override or inherited `organization`), when audit_rate_limits is true. |
+| requirement_catalog | Every requirement key this workspace accepts, with its mechanism, whether this workspace requires it and whether the configuration satisfies it. |
 | service_accounts | Service accounts keyed by name, with their federation rule ID when federation is configured. Use `federation_rule_id` in the workload's federation profile. |
 | spend_limit_id | Spend limit ID (`spl_...`), or null when the cap is not managed by Terraform. |
 | tags | Tags written to the workspace, including the governance tags. |

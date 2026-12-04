@@ -81,7 +81,7 @@ A plan that misses a control stops with a message such as:
 
 ```text
 Governance requirements not met:
-- workspace support-bot-prod: requirement 'spend_alerts' is not met (external). Record an external_controls entry with owner and reference.
+- workspace support-bot-prod: requirement 'spend_alerts' is not met (external). Add workspaces["support-bot-prod"].external_controls.spend_alerts = { owner = "<team>", reference = "<evidence>" } with values from the team that runs the control.
 ```
 
 ## Examples
@@ -98,6 +98,7 @@ Governance requirements not met:
 - [Control mapping: SOC 2, ISO 27001, NIST AI RMF, CIS, GDPR, LGPD](docs/controls-mapping.md)
 - [Operations: state security, pipelines, drift, imports, recovery](docs/operations.md)
 - [Roadmap](docs/roadmap.md)
+- [Guide for AI agents](AGENTS.md)
 - [Upgrading](UPGRADING.md)
 
 Using this module does not make an organization compliant with or certified against any framework.
@@ -149,6 +150,7 @@ just check
 | ---- | ----------- | ---- | ------- | :------: |
 | compliance_api | Compliance API state: `enabled`, `disabled`, or null to leave it unmanaged. Set `disabled` before removing it to turn the API off. | `string` | `null` | no |
 | default_profile | Profile for workspaces that do not set one. | `string` | `"standard"` | no |
+| exception_warning_days | Exceptions that expire within this many days of the plan time are listed in the `expiring_exceptions` output and raise a plan warning. An expired exception fails the plan. | `number` | `30` | no |
 | federation_issuers | OIDC issuers trusted for workload identity federation, keyed by issuer name. JTI replay protection is always on. Do not declare the issuer behind the org:admin bootstrap rule; the API refuses updates to it. | ```map(object({ issuer_url = string max_jwt_lifetime_seconds = optional(number, 3600) deletion_protection = optional(bool, true) jwks = optional(object({ discovery_base = optional(string) explicit_url = optional(string) ca_cert_pem = optional(string) })) }))``` | `{}` | no |
 | max_exception_days | Longest allowed exception horizon, in days from the plan time, for every scope. At most 365. | `number` | `180` | no |
 | organization_exceptions | Time-boxed risk acceptances for organization requirements, keyed by requirement. `expires_on` is YYYY-MM-DD. | ```map(object({ owner = string reason = string expires_on = string }))``` | `{}` | no |
@@ -165,10 +167,12 @@ just check
 | Name | Description |
 | ---- | ----------- |
 | cost_allocation | One allocation record per workspace for joining Usage and Cost Analytics API rows (grouped by workspace) to team, cost center, application, environment and owner. |
+| expiring_exceptions | Active exceptions that expire within `exception_warning_days`: input address, owner and expires_on. Each one fails the plan after its date. |
 | federation_issuer_ids | Federation issuer IDs keyed by issuer name. |
 | governance_report | Control status for the organization and every workspace: enforced (native or terraform), attested_external or accepted_exception, with owner, evidence reference and expiry. |
 | organization_spend_limit | Organization spend limit ID and `is_enabled`, or null when not managed here. `is_enabled` is false while extra usage is off for the organization. |
 | rate_limits | Rate limits per workspace for workspaces with audit_rate_limits = true. |
+| requirement_catalog | Every requirement key each scope accepts, with its mechanism, whether the scope requires it and whether the configuration satisfies it. `external` and `unsupported` keys are never satisfied by configuration; they need an attestation or an exception. |
 | service_accounts | Service accounts keyed by workspace key, then by name, with their federation rule IDs. |
 | telemetry_destination_ids | OpenTelemetry destination IDs keyed by destination key. |
 | workspaces | Workspace IDs, names and tags keyed by workspace key. |

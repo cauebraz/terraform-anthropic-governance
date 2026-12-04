@@ -1,6 +1,8 @@
 locals {
   now = plantimestamp()
 
+  placeholders = ["todo", "tbd", "n/a", "na", "none", "unknown", "placeholder", "changeme", "example", "test", "owner", "team", "reference", "evidence", "reason", "why", "x", "-"]
+
   unknown_requirements = sort([for r in var.required : r if !contains(keys(var.catalog), r)])
 
   active_exceptions = {
@@ -14,6 +16,13 @@ locals {
     for k, e in var.exceptions : k
     if timecmp("${e.expires_on}T00:00:00Z", timeadd(local.now, "${var.max_exception_days * 24}h")) > 0
   ])
+
+  expiring_exceptions = {
+    for k, e in local.active_exceptions : k => {
+      owner      = e.owner
+      expires_on = e.expires_on
+    } if timecmp("${e.expires_on}T23:59:59Z", timeadd(local.now, "${var.exception_warning_days * 24}h")) <= 0
+  }
 
   evaluated = {
     for r in var.required : r => {
@@ -36,6 +45,10 @@ locals {
     })
   }
 
+  exception_hint = {
+    for r in var.required : r => "${var.exception_input}.${r} = { owner = \"<team>\", reason = \"<why>\", expires_on = \"YYYY-MM-DD\" }"
+  }
+
   violations = concat(
     [for r in local.unknown_requirements : "${var.scope}: requirement '${r}' is not in the control catalog"],
     [for k in local.expired_exceptions : "${var.scope}: exception '${k}' expired on ${var.exceptions[k].expires_on}"],
@@ -46,10 +59,9 @@ locals {
         var.scope,
         r,
         v.mechanism,
-        v.mechanism == "native" ? "Configure it or record an exception." :
-        v.mechanism == "external" ? "Record an external_controls entry with owner and reference." :
-        v.mechanism == "unsupported" ? "The provider cannot enforce it. Record an exception or remove the requirement." :
-        "Fix the configuration."
+        v.mechanism == "external" ? "Add ${var.attestation_input}.${r} = { owner = \"<team>\", reference = \"<evidence>\" } with values from the team that runs the control." :
+        v.mechanism == "unsupported" ? "No mechanism exists. Remove the requirement, or add ${local.exception_hint[r]} approved by the risk owner." :
+        "Fix: ${coalesce(var.catalog[r].fix, var.catalog[r].detail)}. Or add ${local.exception_hint[r]} approved by the risk owner."
       ) if v.status == "violation"
     ],
   )

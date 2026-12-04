@@ -267,3 +267,15 @@ variable "max_exception_days" {
   type        = number
   default     = 180
 }
+
+variable "exception_warning_days" {
+  nullable    = false
+  description = "Exceptions that expire within this many days of the plan time are listed in the `expiring_exceptions` output and raise a plan warning. An expired exception fails the plan."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.exception_warning_days >= 0 && floor(var.exception_warning_days) == var.exception_warning_days
+    error_message = "exception_warning_days must be a non-negative whole number."
+  }
+}

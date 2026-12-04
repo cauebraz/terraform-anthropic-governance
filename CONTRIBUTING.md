@@ -12,6 +12,7 @@ Open an issue for any change to the public interface, a profile, the requirement
 - No new providers or external programs.
 - Every behavior has a `terraform test` run with `mock_provider`: one run where it passes and one where it fails.
 - Update [docs/capability-matrix.md](docs/capability-matrix.md) and the affected docs in the same pull request.
+- A violation message names the input that resolves it. AI agents read these messages and [AGENTS.md](AGENTS.md) to use the module; keep both accurate.
 
 ## Checks
 

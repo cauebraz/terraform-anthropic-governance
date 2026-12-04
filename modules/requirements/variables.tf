@@ -5,11 +5,12 @@ variable "scope" {
 
 variable "catalog" {
   nullable    = false
-  description = "Controls this scope can evaluate. `mechanism` is `native` (Anthropic enforces it once configured), `terraform` (plan-time validation), `external` (enforced outside this module) or `unsupported` (no mechanism exists). `satisfied` is true when this configuration enables the control."
+  description = "Controls this scope can evaluate. `mechanism` is `native` (Anthropic enforces it once configured), `terraform` (plan-time validation), `external` (enforced outside this module) or `unsupported` (no mechanism exists). `satisfied` is true when this configuration enables the control. `fix` names the input that configures it."
   type = map(object({
     mechanism = string
     satisfied = bool
     detail    = string
+    fix       = optional(string)
   }))
 
   validation {
@@ -37,6 +38,13 @@ variable "external_controls" {
     condition     = alltrue([for c in values(var.external_controls) : trimspace(c.owner) != "" && trimspace(c.reference) != ""])
     error_message = "Each external control needs a non-empty owner and reference."
   }
+
+  validation {
+    condition = alltrue(flatten([
+      for c in values(var.external_controls) : [for v in [c.owner, c.reference] : !can(regex("[<>]", v)) && !contains(local.placeholders, lower(trimspace(v)))]
+    ]))
+    error_message = "External control owner and reference must be real values supplied by the team that runs the control, not placeholders."
+  }
 }
 
 variable "exceptions" {
@@ -56,6 +64,13 @@ variable "exceptions" {
     ])
     error_message = "Each exception needs a non-empty owner and reason, and expires_on as a valid YYYY-MM-DD date."
   }
+
+  validation {
+    condition = alltrue(flatten([
+      for e in values(var.exceptions) : [for v in [e.owner, e.reason] : !can(regex("[<>]", v)) && !contains(local.placeholders, lower(trimspace(v)))]
+    ]))
+    error_message = "Exception owner and reason must be real values approved by the risk owner, not placeholders."
+  }
 }
 
 variable "max_exception_days" {
@@ -67,5 +82,31 @@ variable "max_exception_days" {
   validation {
     condition     = var.max_exception_days >= 1 && var.max_exception_days <= 365 && floor(var.max_exception_days) == var.max_exception_days
     error_message = "max_exception_days must be a whole number between 1 and 365."
+  }
+}
+
+variable "attestation_input" {
+  nullable    = false
+  description = "Address of the caller's attestation input, used in violation messages."
+  type        = string
+  default     = "external_controls"
+}
+
+variable "exception_input" {
+  nullable    = false
+  description = "Address of the caller's exception input, used in violation messages."
+  type        = string
+  default     = "exceptions"
+}
+
+variable "exception_warning_days" {
+  nullable    = false
+  description = "Exceptions that expire within this many days of the plan time are listed in `expiring_exceptions`."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = var.exception_warning_days >= 0 && floor(var.exception_warning_days) == var.exception_warning_days
+    error_message = "exception_warning_days must be a non-negative whole number."
   }
 }

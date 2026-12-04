@@ -443,3 +443,46 @@ run "duplicate_service_account_names_rejected" {
 
   expect_failures = [var.workspaces]
 }
+
+run "requirement_catalog_lists_organization_keys" {
+  command = plan
+
+  assert {
+    condition     = join(",", keys(output.requirement_catalog.organization)) == join(",", sort(["org_spend_cap", "audit_log_api", "telemetry_export", "admin_access_review", "sso_enforcement"]))
+    error_message = "the catalog output must list the organization keys documented in docs/capability-matrix.md"
+  }
+
+  assert {
+    condition     = output.requirement_catalog.organization["org_spend_cap"].required && output.requirement_catalog.workspaces["legal-review-prod"]["spend_alerts"].required
+    error_message = "the catalog output must mark the baseline and the profile requirements as required"
+  }
+}
+
+run "expiring_exception_warns_with_its_input" {
+  command = plan
+
+  variables {
+    organization_requirements = ["sso_enforcement"]
+    organization_exceptions = {
+      sso_enforcement = { owner = "identity", reason = "IdP migration", expires_on = formatdate("YYYY-MM-DD", timeadd(timestamp(), "240h")) }
+    }
+  }
+
+  expect_failures = [check.exceptions_expiring]
+}
+
+run "distant_exception_does_not_warn" {
+  command = plan
+
+  variables {
+    organization_requirements = ["sso_enforcement"]
+    organization_exceptions = {
+      sso_enforcement = { owner = "identity", reason = "IdP migration", expires_on = formatdate("YYYY-MM-DD", timeadd(timestamp(), "2400h")) }
+    }
+  }
+
+  assert {
+    condition     = length(output.expiring_exceptions) == 0 && output.governance_report.organization["sso_enforcement"].status == "accepted_exception"
+    error_message = "an exception outside the warning window must be accepted without a warning"
+  }
+}

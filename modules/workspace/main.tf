@@ -40,31 +40,37 @@ locals {
       mechanism = "terraform"
       satisfied = length(local.rbac_findings) == 0
       detail    = length(local.rbac_findings) == 0 ? "${length(var.members)} members and ${length(var.service_accounts)} service accounts declared here are within the ${var.profile} limits" : join("; ", local.rbac_findings)
+      fix       = join("; ", local.rbac_findings)
     }
     spend_cap = {
       mechanism = var.spend_limit_api_enabled ? "native" : "external"
       satisfied = var.spend_limit != null
       detail    = var.spend_limit_api_enabled ? "workspace spend limit managed by Terraform" : "spend limit API not enabled; the cap is set outside Terraform"
+      fix       = "set ${var.input_path}spend_limit = { amount_minor_units = <cap> }"
     }
     inference_geo_restricted = {
       mechanism = "native"
       satisfied = local.inference_geo_restricted
       detail    = "allowed_inference_geos excludes global and unrestricted"
+      fix       = "set ${var.input_path}data_residency = { allowed_inference_geos = [\"us\"], default_inference_geo = \"us\" }"
     }
     cmek = {
       mechanism = "native"
       satisfied = var.external_key_id != null
       detail    = "workspace data is encrypted with a customer-managed key"
+      fix       = "set ${var.input_path}external_key_id"
     }
     customer_user_profile = {
       mechanism = "native"
       satisfied = var.user_profile_id != null
       detail    = "every inference request must name the bound user profile"
+      fix       = "set ${var.input_path}user_profile_id"
     }
     workload_identity_federation = {
       mechanism = "terraform"
       satisfied = length(local.unfederated) == 0
       detail    = length(local.unfederated) == 0 ? "all ${length(var.service_accounts)} service accounts declared here use federation" : "service accounts without federation: ${join(", ", local.unfederated)}"
+      fix       = "add federation to ${var.input_path}service_accounts: ${join(", ", local.unfederated)}"
     }
     spend_alerts = {
       mechanism = "external"
@@ -93,15 +99,17 @@ locals {
     }
   }
 
+  required = setunion(toset(local.profile.requirements), var.requirements)
+
   policy_violations = concat(
     contains(local.profile.allowed_data_classifications, var.ownership.data_classification) ? [] : [
-      "workspace ${var.name}: data_classification ${var.ownership.data_classification} is not allowed in profile ${var.profile}; allowed: ${join(", ", local.profile.allowed_data_classifications)}"
+      "workspace ${var.name}: data_classification ${var.ownership.data_classification} is not allowed in profile ${var.profile} (allowed: ${join(", ", local.profile.allowed_data_classifications)}). Set ${var.input_path}profile to one that allows it; do not lower the classification"
     ],
     var.spend_limit != null && !var.spend_limit_api_enabled ? [
-      "workspace ${var.name}: spend_limit is set but spend_limit_api_enabled is false; the cap would not be applied. Enable the flag, or unset spend_limit and attest the cap in external_controls.spend_cap"
+      "workspace ${var.name}: spend_limit is set but spend_limit_api_enabled is false; the cap would not be applied. Set spend_limit_api_enabled = true if Anthropic enabled the API. Otherwise unset ${var.input_path}spend_limit and attest the cap in ${var.input_path}external_controls.spend_cap; if Terraform already manages this limit, that deletes the live limit unless a removed block with destroy = false is added"
     ] : [],
     var.profile == "sandbox" && contains(["prod", "production"], var.ownership.environment) ? [
-      "workspace ${var.name}: environment ${var.ownership.environment} cannot use the sandbox profile"
+      "workspace ${var.name}: environment ${var.ownership.environment} cannot use the sandbox profile. Set ${var.input_path}profile to standard or strict"
     ] : [],
   )
 }
@@ -109,12 +117,15 @@ locals {
 module "requirements" {
   source = "../requirements"
 
-  scope              = "workspace ${var.name}"
-  catalog            = local.catalog
-  required           = setunion(toset(local.profile.requirements), var.requirements)
-  external_controls  = var.external_controls
-  exceptions         = var.exceptions
-  max_exception_days = var.max_exception_days
+  scope                  = "workspace ${var.name}"
+  catalog                = local.catalog
+  required               = local.required
+  external_controls      = var.external_controls
+  exceptions             = var.exceptions
+  max_exception_days     = var.max_exception_days
+  exception_warning_days = var.exception_warning_days
+  attestation_input      = "${var.input_path}external_controls"
+  exception_input        = "${var.input_path}exceptions"
 }
 
 resource "terraform_data" "governance_gate" {

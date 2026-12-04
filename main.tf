@@ -34,16 +34,19 @@ locals {
       mechanism = var.spend_limit_api_enabled ? "native" : "external"
       satisfied = var.organization_spend_limit != null
       detail    = var.spend_limit_api_enabled ? "organization spend limit managed by Terraform" : "spend limit API not enabled; the cap is set in the Claude Console"
+      fix       = "set organization_spend_limit = { amount_minor_units = <cap> }"
     }
     audit_log_api = {
       mechanism = "native"
       satisfied = var.compliance_api == "enabled"
       detail    = "the Compliance API is enabled"
+      fix       = "set compliance_api = \"enabled\""
     }
     telemetry_export = {
       mechanism = "native"
       satisfied = local.telemetry_enabled_count > 0 && length(local.telemetry_uncovered) == 0
       detail    = local.telemetry_enabled_count > 0 && length(local.telemetry_uncovered) == 0 ? "every workspace declared here is covered by an enabled destination" : "workspaces without an enabled destination: ${local.telemetry_enabled_count == 0 ? "all" : join(", ", sort(tolist(local.telemetry_uncovered)))}"
+      fix       = "add or extend telemetry_destinations so that an enabled destination covers every workspace"
     }
     admin_access_review = {
       mechanism = "external"
@@ -57,11 +60,18 @@ locals {
     }
   }
 
+  expiring_exceptions = concat(
+    [for r, e in module.organization_requirements.expiring_exceptions : merge(e, { input = "organization_exceptions.${r}" })],
+    flatten([for k, w in module.workspace : [for r, e in w.expiring_exceptions : merge(e, { input = "workspaces[\"${k}\"].exceptions.${r}" })]]),
+  )
+
+  organization_required = setunion(["org_spend_cap"], var.organization_requirements)
+
   organization_policy_violations = concat(
     var.organization_spend_limit != null && !var.spend_limit_api_enabled ? [
-      "organization: organization_spend_limit is set but spend_limit_api_enabled is false; the cap would not be applied. Enable the flag, or unset the cap and attest it in organization_external_controls.org_spend_cap"
+      "organization: organization_spend_limit is set but spend_limit_api_enabled is false; the cap would not be applied. Set spend_limit_api_enabled = true if Anthropic enabled the API. Otherwise unset organization_spend_limit and attest the cap in organization_external_controls.org_spend_cap; if Terraform already manages this limit, that deletes the live limit unless a removed block with destroy = false is added"
     ] : [],
-    [for i in local.unresolved_issuers : "organization: federation issuer '${i}' is neither a federation_issuers key nor an issuer ID (fdis_...)"],
+    [for i in local.unresolved_issuers : "organization: federation issuer '${i}' is neither a federation_issuers key nor an issuer ID (fdis_...). Add it to federation_issuers or use the issuer ID"],
     [for k, s in local.telemetry_unknown_keys : "organization: telemetry destination '${k}' references unknown workspace keys: ${join(", ", sort(tolist(s)))}" if length(s) > 0],
     [for k, s in local.content_on_restricted : "organization: telemetry destination '${k}' exports content from restricted workspaces: ${join(", ", sort(s))}" if length(s) > 0],
   )
@@ -70,12 +80,15 @@ locals {
 module "organization_requirements" {
   source = "./modules/requirements"
 
-  scope              = "organization"
-  catalog            = local.organization_catalog
-  required           = setunion(["org_spend_cap"], var.organization_requirements)
-  external_controls  = var.organization_external_controls
-  exceptions         = var.organization_exceptions
-  max_exception_days = var.max_exception_days
+  scope                  = "organization"
+  catalog                = local.organization_catalog
+  required               = local.organization_required
+  external_controls      = var.organization_external_controls
+  exceptions             = var.organization_exceptions
+  max_exception_days     = var.max_exception_days
+  exception_warning_days = var.exception_warning_days
+  attestation_input      = "organization_external_controls"
+  exception_input        = "organization_exceptions"
 }
 
 resource "terraform_data" "governance_gate" {
@@ -118,6 +131,7 @@ module "workspace" {
   for_each = var.workspaces
 
   name                    = coalesce(each.value.name, each.key)
+  input_path              = "workspaces[\"${each.key}\"]."
   profile                 = coalesce(each.value.profile, var.default_profile)
   ownership               = each.value.ownership
   extra_tags              = each.value.extra_tags
@@ -133,6 +147,7 @@ module "workspace" {
   external_controls       = each.value.external_controls
   exceptions              = each.value.exceptions
   max_exception_days      = var.max_exception_days
+  exception_warning_days  = var.exception_warning_days
   audit_rate_limits       = each.value.audit_rate_limits
 
   depends_on = [terraform_data.governance_gate]
@@ -201,4 +216,11 @@ resource "anthropic_beta_telemetry_destination" "this" {
   }
 
   depends_on = [terraform_data.governance_gate]
+}
+
+check "exceptions_expiring" {
+  assert {
+    condition     = length(local.expiring_exceptions) == 0
+    error_message = "Exceptions expire within ${var.exception_warning_days} days and will then fail the plan. Resolve the requirement, or have each owner renew:\n- ${join("\n- ", [for e in local.expiring_exceptions : "${e.input} (owner ${e.owner}, expires ${e.expires_on})"])}"
+  }
 }

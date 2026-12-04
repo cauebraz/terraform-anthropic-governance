@@ -17,6 +17,8 @@ Sources: [provider repository](https://github.com/anthropics/terraform-provider-
 
 ## Requirement catalog
 
+The `requirement_catalog` output returns the same keys with their mechanism, and whether each scope requires and satisfies them.
+
 ### Workspace scope
 
 | Requirement | Mechanism | Satisfied when | Profiles |
