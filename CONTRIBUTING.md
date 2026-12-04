@@ -22,3 +22,12 @@ just check
 ```
 
 Pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
+
+## Releases
+
+Releases are automated with [Release Please](https://github.com/googleapis/release-please) (`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`).
+
+- Every push to `main` updates a release pull request that bumps the version and writes `CHANGELOG.md` from the commit titles. With squash merge, the pull request title is the commit title.
+- Merging the release pull request creates the tag `vX.Y.Z` and the GitHub release.
+- `feat` and `fix` commits produce a release. `fix` bumps the patch version and `feat` the minor version. Before 1.0.0, a breaking change (`!` and a `BREAKING CHANGE:` footer) also bumps the minor version instead of the major one.
+- Do not edit `CHANGELOG.md` or the manifest by hand. A breaking change also adds its migration to `UPGRADING.md` in the same pull request.

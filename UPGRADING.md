@@ -15,7 +15,7 @@ In consuming configurations, upgrade the provider in its own change: run init wi
 
 ## Module upgrades
 
-Pin the module to a commit SHA. Read the changelog entries between the two versions. Breaking changes list their migration below.
+Releases are tagged `vX.Y.Z` by Release Please. Pin the module to the commit SHA of a release tag, with the version in a comment. Read the changelog entries between the two versions. Breaking changes list their migration below.
 
 Changes that count as breaking for this module:
 
